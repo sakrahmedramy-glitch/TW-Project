@@ -123,7 +123,7 @@ Details per stage: see the `ai-log/` folder.
 - [x] Stage 7: form and validation
 - [x] Stage 8: routing and detail page
 - [x] Stage 9: own backend with Express
-- [x] Stage 10: MariaDB and full CRUD (local checks passed; publication pending)
+- [x] Stage 10: MariaDB and full CRUD
 - [ ] Stage 11: authentication with JWT
 
 ## Stage 3: Vite and React project
@@ -450,4 +450,4 @@ curl -i -X DELETE http://localhost:3001/facturi/7
 | S10-R9 | Commit "Stage 10" pushed | [Stage 10 implementation commit](https://github.com/sakrahmedramy-glitch/TW-Project/commit/a4b943ad38585ddc9a2f3fd422ac5836aed7f499) | Check the commit history on GitHub |
 
 S10-R1 to S10-R8 were checked locally, including from a clean clone. S10-R9 is
-not yet complete: the Stage 10 commits have not been pushed to GitHub.
+complete: the Stage 10 implementation commit is published on GitHub.
