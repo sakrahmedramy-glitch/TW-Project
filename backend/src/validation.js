@@ -1,4 +1,5 @@
-const URGENTE = ["scazuta", "medie", "mare"];
+// Aceleași valori ca ENUM-ul din database/schema.sql și URGENTE din frontend.
+export const URGENTE = ["scazuta", "medie", "mare"];
 const TITLU_MAX = 100;
 
 export function valideazaFactura(body, { partial = false } = {}) {
@@ -9,7 +10,7 @@ export function valideazaFactura(body, { partial = false } = {}) {
     return { erori: ["Corpul cererii trebuie să fie un obiect JSON"], date };
   }
 
-  const { titlu, urgenta, platita } = body;
+  const { titlu, urgenta, platita, categorie_id: categorieId } = body;
 
   if (!partial || titlu !== undefined) {
     const titluCurat = typeof titlu === "string" ? titlu.trim() : "";
@@ -40,6 +41,19 @@ export function valideazaFactura(body, { partial = false } = {}) {
     }
   } else if (!partial) {
     date.platita = false;
+  }
+
+  // null înseamnă „fără categorie”; existența ID-ului se verifică în baza de date.
+  if (categorieId !== undefined) {
+    if (categorieId === null) {
+      date.categorie_id = null;
+    } else if (Number.isSafeInteger(categorieId) && categorieId > 0) {
+      date.categorie_id = categorieId;
+    } else {
+      erori.push("categorie_id trebuie să fie un ID pozitiv sau null");
+    }
+  } else if (!partial) {
+    date.categorie_id = null;
   }
 
   return { erori, date };

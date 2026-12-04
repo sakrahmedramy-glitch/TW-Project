@@ -10,8 +10,9 @@ It highlights payment status and urgency so users can see which invoices are sti
 | name | Text | Required invoice title, maximum 100 characters |
 | paid | Boolean | Whether the invoice is paid; defaults to false |
 | urgency | Fixed values | Scăzută, Medie, or Mare |
-| category | Relation | Utilități, Chirie, or Abonamente |
-| user | Relation | Owner of the invoice; introduced in week 11 |
+| category | Relation, optional | Utilități, Chirie, or Abonamente; `categorie_id` may be `null` |
+| created | Timestamp | Set by MariaDB when the invoice is created |
+| user | Relation | Owner of the invoice; Stage 10 uses demo user `id=1`, login comes in Stage 11 |
 
 Sample data used across all stages:
 
@@ -23,26 +24,53 @@ Sample data used across all stages:
 
 ## How to run
 
-Use Node.js 22.9 or newer. Start the Express API in the first terminal:
+Requirements: Node.js 22.9 or newer and Docker Desktop (Docker Compose v2).
+Run the commands from Git Bash, starting in the repository root.
 
-```sh
-cd backend
-npm ci
-npm run dev
-```
+1. Create the local configuration files. The real `.env` files are ignored by
+   Git. `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and `DB_PORT` must have the same
+   values in both files.
 
-Start the React app in a second terminal from the repository root:
+   ```sh
+   cp .env.example .env
+   cp backend/.env.example backend/.env
+   ```
 
-```sh
-cd frontend
-npm ci
-npm run dev
-```
+2. Start MariaDB and wait until it is healthy. On the first start,
+   `database/schema.sql` creates the tables and the sample data.
+
+   ```sh
+   docker compose up -d --wait
+   ```
+
+3. Start the Express API in a first terminal. It checks the database with
+   `SELECT 1` before accepting requests and exits with a clear message if
+   MariaDB does not respond.
+
+   ```sh
+   cd backend
+   npm ci
+   npm start
+   ```
+
+4. Start the React app in a second terminal (`npm run dev`), or build it and
+   serve the compiled files:
+
+   ```sh
+   cd frontend
+   npm ci
+   npm run build
+   npx vite preview --port 5173 --strictPort
+   ```
 
 Open `http://localhost:5173`. The API runs at `http://localhost:3001`.
-For custom settings, copy `backend/.env.example` to `backend/.env` and edit
-`PORT` and `CORS_ORIGIN`. If the API address changes, set `VITE_API_URL` in
-`frontend/.env`. Use `npm start` in `backend/` to run without watch mode.
+Use `npm run dev` in `backend/` for watch mode. If the API address changes,
+set `VITE_API_URL` in `frontend/.env`.
+
+Data is kept in the Docker volume `db_data`, so it survives API restarts and
+`docker compose stop` / `docker compose start`. To reset the database to the
+sample data, run `docker compose down -v` (this deletes all saved invoices)
+and then `docker compose up -d --wait`.
 
 Pages: `/` (invoice list and form), `/facturi/:id` (invoice details), `/despre`
 (about), and a 404 page for any other address.
@@ -95,7 +123,8 @@ Details per stage: see the `ai-log/` folder.
 - [x] Stage 7: form and validation
 - [x] Stage 8: routing and detail page
 - [x] Stage 9: own backend with Express
-- [ ] Stage 10: MariaDB and full CRUD
+- [x] Stage 10: MariaDB and full CRUD (local checks passed; publication pending)
+- [ ] Stage 11: authentication with JWT
 
 ## Stage 3: Vite and React project
 
@@ -353,3 +382,55 @@ curl -i http://localhost:3001/facturi/7
 | S9-R5 | The browser can reach the API without CORS errors | [app.js](https://github.com/sakrahmedramy-glitch/TW-Project/blob/c82c630f1aa2e3731d490b9de2dc394fd0481c4a/backend/src/app.js#L5-L8) | Open `http://localhost:5173` and inspect the console and response headers |
 | S9-R6 | The README section and AI log are present | [README.md](https://github.com/sakrahmedramy-glitch/TW-Project/blob/c82c630f1aa2e3731d490b9de2dc394fd0481c4a/README.md#L308), [etapa-09.md](https://github.com/sakrahmedramy-glitch/TW-Project/blob/c82c630f1aa2e3731d490b9de2dc394fd0481c4a/ai-log/etapa-09.md) | Read both files |
 | S9-R7 | The implementation commit uses the Stage 9 prefix | [Stage 9 implementation commit](https://github.com/sakrahmedramy-glitch/TW-Project/commit/c82c630f1aa2e3731d490b9de2dc394fd0481c4a) | Find the commit on GitHub |
+
+## Stage 10: MariaDB and full CRUD
+
+The invoices now live in MariaDB 11.4, started with `docker-compose.yml`. The
+database has three tables in `utf8mb4`: `users`, `categorii`, and `facturi`.
+Each invoice has a required `user_id` (`ON DELETE CASCADE`), an optional
+`categorie_id` (`ON DELETE SET NULL`), the `urgenta` ENUM with the same values
+as the backend validation and `frontend/src/constants.js`, the `platita`
+BOOLEAN, and `created_at`. The `users` table has `id`, `nume`, a unique
+`email`, `parola_hash`, and `created_at`. The sample data includes the demo
+user `id=1` with the placeholder `parola_hash` value `not-set-until-s11`
+(passwords are used from Stage 11), three categories, and six invoices, one of
+them without a category.
+
+The API connects as a dedicated MariaDB user with rights only on the
+application database, through a `mysql2/promise` pool configured from
+`backend/.env` (loaded with `dotenv`). All queries use `?` parameters. Until
+JWT authentication in Stage 11, every query is limited to the demo user `id=1`.
+
+| Method | Path | Success | Errors |
+|---|---|---|---|
+| GET | `/health` | 200, server status | |
+| GET | `/categorii` | 200, `[{ id, nume }]` sorted by name | |
+| GET | `/facturi` | 200, unpaid first, newest first in each group | |
+| GET | `/facturi/:id` | 200, invoice | 400 invalid ID, 404 missing |
+| POST | `/facturi` | 201, created invoice | 400 invalid data or missing category |
+| PATCH | `/facturi/:id` | 200, updated invoice | 400 invalid ID, empty body, invalid data, or missing category; 404 missing |
+| DELETE | `/facturi/:id` | 204, empty body | 400 invalid ID, 404 missing |
+
+Every invoice response comes from the same `LEFT JOIN` and has the fields
+`id`, `titlu`, `urgenta`, `platita` (JSON boolean), `categorie_id`,
+`categorie_nume` (`null` without a category), and `created_at`. PATCH changes
+only the fields it receives; `"categorie_id": null` removes the category. The
+`SET` clause is built only from the fixed list `titlu`, `urgenta`, `platita`,
+`categorie_id`.
+
+In the interface, the list shows the category of each invoice and still
+supports marking as paid and deleting. The detail page shows the category and
+creation date. **Editează** opens the same form used for adding, prefilled and
+with a **Plătită** checkbox; **Renunță** closes it without a request and
+**Salvează** sends PATCH and shows the server's response. **Șterge** asks for
+confirmation and returns to the list.
+
+```bash
+curl -i http://localhost:3001/categorii
+curl -i --json '{"titlu":"Factură gaze","urgenta":"mare","categorie_id":1}' http://localhost:3001/facturi
+curl -i -X PATCH --json '{"categorie_id":null}' http://localhost:3001/facturi/7
+curl -i -X PATCH --json '{"categorie_id":999}' http://localhost:3001/facturi/7
+curl -i -X PATCH --json '{}' http://localhost:3001/facturi/7
+curl -i http://localhost:3001/facturi/abc
+curl -i -X DELETE http://localhost:3001/facturi/7
+```

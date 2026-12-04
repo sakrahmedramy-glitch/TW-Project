@@ -41,3 +41,28 @@
   width: 100%;
   margin-top: 6px;
 }
+
+.form .checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.form .checkbox input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+.actions .submit {
+  flex: 1;
+}
+
+.cancel {
+  margin-top: 6px;
+}

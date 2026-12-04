@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ETICHETE_URGENTA } from "../constants.js";
+import { ETICHETE_URGENTA, FARA_CATEGORIE } from "../constants.js";
 import styles from "./InvoiceCard.module.css";
 
 export default function InvoiceCard({ factura, onToggle, onDelete }) {
@@ -27,9 +27,14 @@ export default function InvoiceCard({ factura, onToggle, onDelete }) {
           >
             <span data-testid="item-title">{factura.titlu}</span>
           </Link>
-          <span className={`badge badge-${factura.urgenta}`}>
-            Urgență {ETICHETE_URGENTA[factura.urgenta]?.toLowerCase()}
-          </span>
+          <div className={styles.tags}>
+            <span className={`badge badge-${factura.urgenta}`}>
+              Urgență {ETICHETE_URGENTA[factura.urgenta]?.toLowerCase()}
+            </span>
+            <span className="category" data-testid="item-categorie">
+              {factura.categorie_nume ?? FARA_CATEGORIE}
+            </span>
+          </div>
         </div>
       </div>
       <span className={`status status-${stareClass}`}>

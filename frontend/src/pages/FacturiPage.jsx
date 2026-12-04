@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   createFactura,
   deleteFactura,
+  fetchCategorii,
   fetchFacturi,
   updateFactura
 } from "../api.js";
@@ -11,6 +12,7 @@ import styles from "./FacturiPage.module.css";
 
 export default function FacturiPage() {
   const [facturi, setFacturi] = useState([]);
+  const [categorii, setCategorii] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -19,12 +21,19 @@ export default function FacturiPage() {
 
     async function load() {
       try {
-        const data = await fetchFacturi();
-        if (!ignore) setFacturi(data);
+        // Categoriile și facturile se cer în paralel.
+        const [dateFacturi, dateCategorii] = await Promise.all([
+          fetchFacturi(),
+          fetchCategorii()
+        ]);
+        if (!ignore) {
+          setFacturi(dateFacturi);
+          setCategorii(dateCategorii);
+        }
       } catch (err) {
         if (!ignore) {
           setError(
-            `Nu am putut încărca facturile: ${err.message}. Pornește API-ul din backend cu npm run dev.`
+            `Nu am putut încărca facturile: ${err.message}. Pornește MariaDB cu docker compose up -d și API-ul din backend cu npm start.`
           );
         }
       } finally {
@@ -41,9 +50,10 @@ export default function FacturiPage() {
 
   // Întâi serverul, apoi state-ul: pe ecran ajunge doar ce s-a salvat.
   // Eroarea nu este prinsă aici, ca formularul să o poată afișa.
+  // Factura nouă este neplătită și cea mai recentă, deci intră prima, ca în ordinea serverului.
   async function handleAdd(factura) {
     const creata = await createFactura(factura);
-    setFacturi((prev) => [...prev, creata]);
+    setFacturi((prev) => [creata, ...prev]);
   }
 
   async function handleToggle(id) {
@@ -78,15 +88,15 @@ export default function FacturiPage() {
       <section className="panel">
         <h2>Adaugă factură</h2>
         <p className="panel-description">
-          Completează titlul și nivelul de urgență.
+          Completează titlul, urgența și categoria.
         </p>
-        <InvoiceForm onAdd={handleAdd} />
+        <InvoiceForm categorii={categorii} onSubmit={handleAdd} />
       </section>
 
       <section className="panel">
         <h2>Facturile mele</h2>
         <p className="panel-description">
-          Plățile tale, organizate după nivelul de urgență.
+          Neplătitele apar primele, cele mai noi în fiecare grup.
         </p>
         <p className={styles.summary}>
           {facturi.length} facturi, dintre care {neplatite} neplătite

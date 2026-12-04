@@ -40,3 +40,10 @@
 .message {
   margin-bottom: 14px;
 }
+
+.actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 22px;
+}

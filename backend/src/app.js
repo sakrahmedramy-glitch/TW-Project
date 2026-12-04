@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import categoriiRouter from "./routes/categorii.js";
 import facturiRouter from "./routes/facturi.js";
 
 const app = express();
@@ -10,6 +11,7 @@ app.use(express.json());
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
+app.use("/categorii", categoriiRouter);
 app.use("/facturi", facturiRouter);
 
 app.use((_req, res) => {

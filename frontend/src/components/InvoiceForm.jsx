@@ -3,12 +3,28 @@ import { URGENTE } from "../constants.js";
 import styles from "./InvoiceForm.module.css";
 
 const TITLU_MAX = 100;
-const URGENTA_IMPLICITA = "medie";
+const GOL = { titlu: "", urgenta: "medie", categorie_id: null, platita: false };
 
-// Formular controlat: state-ul React este sursa de adevăr pentru câmpuri.
-export default function InvoiceForm({ onAdd }) {
-  const [titlu, setTitlu] = useState("");
-  const [urgenta, setUrgenta] = useState(URGENTA_IMPLICITA);
+// Același formular pentru adăugare și editare.
+// - adăugare: fără `initial`; după succes câmpurile se golesc.
+// - editare: `initial` precompletează câmpurile și apare bifa „Plătită”.
+export default function InvoiceForm({
+  categorii = [],
+  initial = null,
+  onSubmit,
+  onCancel,
+  submitLabel = "Adaugă factura"
+}) {
+  const editare = initial !== null;
+  const start = editare ? initial : GOL;
+
+  const [titlu, setTitlu] = useState(start.titlu);
+  const [urgenta, setUrgenta] = useState(start.urgenta);
+  // Selectul lucrează cu text; "" înseamnă „Fără categorie”.
+  const [categorie, setCategorie] = useState(
+    start.categorie_id === null ? "" : String(start.categorie_id)
+  );
+  const [platita, setPlatita] = useState(start.platita);
   const [eroare, setEroare] = useState("");
   const [trimite, setTrimite] = useState(false);
 
@@ -36,9 +52,17 @@ export default function InvoiceForm({ onAdd }) {
     setEroare("");
     setTrimite(true);
     try {
-      await onAdd({ titlu: titlu.trim(), urgenta, platita: false });
-      setTitlu("");
-      setUrgenta(URGENTA_IMPLICITA);
+      await onSubmit({
+        titlu: titlu.trim(),
+        urgenta,
+        categorie_id: categorie === "" ? null : Number(categorie),
+        platita
+      });
+      if (!editare) {
+        setTitlu("");
+        setUrgenta(GOL.urgenta);
+        setCategorie("");
+      }
     } catch (err) {
       setEroare(`Nu am putut salva factura: ${err.message}`);
     } finally {
@@ -79,19 +103,58 @@ export default function InvoiceForm({ onAdd }) {
           ))}
         </select>
       </label>
+      <label>
+        Categorie
+        <select
+          value={categorie}
+          onChange={(e) => setCategorie(e.target.value)}
+          data-testid="form-categorie_id"
+        >
+          <option value="">Fără categorie</option>
+          {categorii.map((c) => (
+            <option key={c.id} value={String(c.id)}>
+              {c.nume}
+            </option>
+          ))}
+        </select>
+      </label>
+      {editare && (
+        <label className={styles.checkbox}>
+          <input
+            type="checkbox"
+            checked={platita}
+            onChange={(e) => setPlatita(e.target.checked)}
+            data-testid="form-platita"
+          />
+          Plătită
+        </label>
+      )}
       {eroare && (
         <p className="error" role="alert" data-testid="form-error">
           {eroare}
         </p>
       )}
-      <button
-        type="submit"
-        className={`btn ${styles.submit}`}
-        disabled={trimite}
-        data-testid="form-submit"
-      >
-        {trimite ? "Se salvează..." : "Adaugă factura"}
-      </button>
+      <div className={styles.actions}>
+        <button
+          type="submit"
+          className={`btn ${styles.submit}`}
+          disabled={trimite}
+          data-testid="form-submit"
+        >
+          {trimite ? "Se salvează..." : submitLabel}
+        </button>
+        {onCancel && (
+          <button
+            type="button"
+            className={`btn-secondary ${styles.cancel}`}
+            onClick={onCancel}
+            disabled={trimite}
+            data-testid="form-cancel"
+          >
+            Renunță
+          </button>
+        )}
+      </div>
     </form>
   );
 }

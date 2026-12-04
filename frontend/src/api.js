@@ -44,3 +44,7 @@ export function updateFactura(id, changes) {
 export function deleteFactura(id) {
   return request(`/facturi/${id}`, { method: "DELETE" });
 }
+
+export function fetchCategorii() {
+  return request("/categorii");
+}

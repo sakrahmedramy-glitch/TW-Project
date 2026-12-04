@@ -63,3 +63,9 @@
     flex-basis: 100%;
   }
 }
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
