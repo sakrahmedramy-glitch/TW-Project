@@ -12,7 +12,7 @@ It highlights payment status and urgency so users can see which invoices are sti
 | urgency | Fixed values | Scăzută, Medie, or Mare |
 | category | Relation, optional | Utilități, Chirie, or Abonamente; `categorie_id` may be `null` |
 | created | Timestamp | Set by MariaDB when the invoice is created |
-| user | Relation | Owner of the invoice; Stage 10 uses demo user `id=1`, login comes in Stage 11 |
+| user | Relation | Owner of the invoice, identified by the authenticated user's token |
 
 Sample data used across all stages:
 
@@ -32,9 +32,20 @@ Run the commands from Git Bash, starting in the repository root.
    values in both files.
 
    ```sh
-   cp .env.example .env
-   cp backend/.env.example backend/.env
+   test -f .env || cp .env.example .env
+   test -f backend/.env || cp backend/.env.example backend/.env
    ```
+
+   Keep any existing database settings. For sessions that survive API restarts,
+   add `JWT_EXPIRES_IN=2h` and set `JWT_SECRET` in `backend/.env` to a generated
+   value:
+
+   ```sh
+   node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
+   ```
+
+   If you use the example secret, the server generates a temporary signing key.
+   Restarting the API invalidates sessions signed with that temporary key.
 
 2. Start MariaDB and wait until it is healthy. On the first start,
    `database/schema.sql` creates the tables and the sample data.
@@ -72,8 +83,9 @@ Data is kept in the Docker volume `db_data`, so it survives API restarts and
 sample data, run `docker compose down -v` (this deletes all saved invoices)
 and then `docker compose up -d --wait`.
 
-Pages: `/` (invoice list and form), `/facturi/:id` (invoice details), `/despre`
-(about), and a 404 page for any other address.
+Sign in at `/login` or create an account at `/register`. The invoice list at `/`
+and details at `/facturi/:id` require a session. `/despre` and the 404 page
+are public.
 The original static mockup and Stage 2 data logic are preserved in `mockup/`.
 
 ## Stage 2: data logic
@@ -124,7 +136,8 @@ Details per stage: see the `ai-log/` folder.
 - [x] Stage 8: routing and detail page
 - [x] Stage 9: own backend with Express
 - [x] Stage 10: MariaDB and full CRUD
-- [ ] Stage 11: authentication with JWT
+- [x] Stage 11: authentication with JWT
+- [ ] Stage 12: Docker Compose
 
 ## Stage 3: Vite and React project
 
@@ -451,3 +464,35 @@ curl -i -X DELETE http://localhost:3001/facturi/7
 
 S10-R1 to S10-R8 were checked locally, including from a clean clone. S10-R9 is
 complete: the Stage 10 implementation commit is published on GitHub.
+
+## Stage 11: authentication with JWT
+
+The API registers accounts with `POST /auth/register` (`nume`, `email`,
+`parola`) and signs users in with `POST /auth/login` (`email`, `parola`).
+Passwords are stored as bcrypt hashes. Both routes return a JWT and the user's
+public fields. `GET /auth/me` checks the current session.
+
+Protected requests send `Authorization: Bearer <token>`. The API takes the
+invoice owner from the verified token and filters every read and write by that
+ID. Requests for another user's invoice return 404. A new account starts with
+an empty invoice list.
+
+React stores the token in `localStorage` and verifies it after refresh.
+Signing in returns the user to the private page they originally requested.
+Signing out removes the token from this browser. Expired tokens are cleared
+when the session check or an invoice request returns 401.
+
+### Demo accounts
+
+| Name | Email | Demo password |
+|---|---|---|
+| Ana Demo | `demo@example.com` | `parola123` |
+| Bogdan Demo | `bogdan@example.com` | `parola123` |
+
+A fresh MariaDB volume seeds three invoices per demo account. For an existing
+Stage 10 **local demo** volume, run this from Git Bash in the repository root
+to enable the demo accounts and keep the existing invoices and their owners:
+
+```sh
+docker compose exec -T db sh -c 'mariadb --default-character-set=utf8mb4 -u "$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"' < database/stage-11-demo.sql
+```

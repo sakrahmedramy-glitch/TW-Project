@@ -4,11 +4,14 @@ import { BrowserRouter } from "react-router-dom";
 // Stilurile globale se încarcă primele, ca modulele componentelor să le poată suprascrie.
 import "./index.css";
 import App from "./App.jsx";
+import { AuthProvider } from "./auth/AuthContext.jsx";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
-      <App />
+      <AuthProvider>
+        <App />
+      </AuthProvider>
     </BrowserRouter>
   </StrictMode>
 );

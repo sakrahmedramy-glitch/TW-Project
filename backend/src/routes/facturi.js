@@ -4,9 +4,6 @@ import { parseId, valideazaFactura } from "../validation.js";
 
 const router = Router();
 
-// Până la autentificarea JWT din Etapa 11, toate cererile aparțin utilizatorului demo.
-const DEMO_USER_ID = 1;
-
 // Singurele coloane pe care PATCH le poate pune în clauza SET.
 const CAMPURI_EDITABILE = ["titlu", "urgenta", "platita", "categorie_id"];
 
@@ -23,9 +20,10 @@ function toFactura(row) {
   return { ...row, platita: Boolean(row.platita) };
 }
 
-async function gasesteFactura(id) {
+// Proprietarul fiecărei facturi se ia exclusiv din tokenul verificat.
+async function gasesteFactura(id, userId) {
   const [rows] = await pool.query(`${SELECT_FACTURI} AND f.id = ?`, [
-    DEMO_USER_ID,
+    userId,
     id,
   ]);
   return rows.length > 0 ? toFactura(rows[0]) : null;
@@ -52,16 +50,16 @@ router.param("id", (req, res, next, value) => {
   next();
 });
 
-router.get("/", async (_req, res) => {
+router.get("/", async (req, res) => {
   const [rows] = await pool.query(
     `${SELECT_FACTURI} ORDER BY f.platita ASC, f.created_at DESC, f.id DESC`,
-    [DEMO_USER_ID]
+    [req.user.id]
   );
   res.json(rows.map(toFactura));
 });
 
 router.get("/:id", async (req, res) => {
-  const factura = await gasesteFactura(req.facturaId);
+  const factura = await gasesteFactura(req.facturaId, req.user.id);
   if (!factura) {
     return res.status(404).json({ error: "Factura nu există" });
   }
@@ -81,9 +79,9 @@ router.post("/", async (req, res) => {
     const [result] = await pool.query(
       `INSERT INTO facturi (user_id, categorie_id, titlu, urgenta, platita)
        VALUES (?, ?, ?, ?, ?)`,
-      [DEMO_USER_ID, date.categorie_id, date.titlu, date.urgenta, date.platita]
+      [req.user.id, date.categorie_id, date.titlu, date.urgenta, date.platita]
     );
-    res.status(201).json(await gasesteFactura(result.insertId));
+    res.status(201).json(await gasesteFactura(result.insertId, req.user.id));
   } catch (err) {
     if (esteCategorieInexistenta(err)) {
       return res.status(400).json(CATEGORIE_INEXISTENTA);
@@ -93,6 +91,10 @@ router.post("/", async (req, res) => {
 });
 
 router.patch("/:id", async (req, res) => {
+  if (!(await gasesteFactura(req.facturaId, req.user.id))) {
+    return res.status(404).json({ error: "Factura nu există" });
+  }
+
   const { erori, date } = valideazaFactura(req.body, { partial: true });
   if (erori.length > 0) {
     return res.status(400).json({ error: erori.join("; ") });
@@ -105,9 +107,6 @@ router.patch("/:id", async (req, res) => {
     });
   }
 
-  if (!(await gasesteFactura(req.facturaId))) {
-    return res.status(404).json({ error: "Factura nu există" });
-  }
   if (!(await categorieExista(date.categorie_id))) {
     return res.status(400).json(CATEGORIE_INEXISTENTA);
   }
@@ -119,7 +118,7 @@ router.patch("/:id", async (req, res) => {
   try {
     await pool.query(
       `UPDATE facturi SET ${set} WHERE id = ? AND user_id = ?`,
-      [...valori, req.facturaId, DEMO_USER_ID]
+      [...valori, req.facturaId, req.user.id]
     );
   } catch (err) {
     if (esteCategorieInexistenta(err)) {
@@ -128,7 +127,7 @@ router.patch("/:id", async (req, res) => {
     throw err;
   }
 
-  const actualizata = await gasesteFactura(req.facturaId);
+  const actualizata = await gasesteFactura(req.facturaId, req.user.id);
   if (!actualizata) {
     return res.status(404).json({ error: "Factura nu există" });
   }
@@ -138,7 +137,7 @@ router.patch("/:id", async (req, res) => {
 router.delete("/:id", async (req, res) => {
   const [result] = await pool.query(
     "DELETE FROM facturi WHERE id = ? AND user_id = ?",
-    [req.facturaId, DEMO_USER_ID]
+    [req.facturaId, req.user.id]
   );
   if (result.affectedRows === 0) {
     return res.status(404).json({ error: "Factura nu există" });

@@ -84,6 +84,21 @@
   background: var(--on-accent);
 }
 
+.user {
+  align-self: center;
+  min-width: 0;
+  padding: 0 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.logout {
+  background: transparent;
+  font-family: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
 .themeToggle {
   position: absolute;
   z-index: 2;
