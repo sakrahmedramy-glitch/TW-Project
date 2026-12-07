@@ -496,3 +496,17 @@ to enable the demo accounts and keep the existing invoices and their owners:
 ```sh
 docker compose exec -T db sh -c 'mariadb --default-character-set=utf8mb4 -u "$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"' < database/stage-11-demo.sql
 ```
+
+### Stage 11 verification checklist
+
+| ID | Requirement | Where (permalink) | How to check |
+|---|---|---|---|
+| S11-R1 | Registration stores the password as a bcrypt hash | [auth.js](https://github.com/sakrahmedramy-glitch/TW-Project/blob/88171969d7845cadc1f01ee4131172fd6fb3fb17/backend/src/routes/auth.js#L28-L61) | Register a new account and check that `users.parola_hash` starts with `$2b$` |
+| S11-R2 | Both types of failed login return the same 401 message | [auth.js](https://github.com/sakrahmedramy-glitch/TW-Project/blob/88171969d7845cadc1f01ee4131172fd6fb3fb17/backend/src/routes/auth.js#L63-L84) | Try a wrong password and an unknown email, then compare the responses |
+| S11-R3 | The protected API returns 401 without a valid token | [app.js](https://github.com/sakrahmedramy-glitch/TW-Project/blob/88171969d7845cadc1f01ee4131172fd6fb3fb17/backend/src/app.js#L16-L18), [auth middleware](https://github.com/sakrahmedramy-glitch/TW-Project/blob/88171969d7845cadc1f01ee4131172fd6fb3fb17/backend/src/middleware/auth.js) | Send `GET /facturi` without a token and with an invalid Bearer token |
+| S11-R4 | Users see separate invoice lists | [facturi.js](https://github.com/sakrahmedramy-glitch/TW-Project/blob/88171969d7845cadc1f01ee4131172fd6fb3fb17/backend/src/routes/facturi.js#L53-L59) | Sign in to each demo account and compare the lists |
+| S11-R5 | Another user's invoice returns 404 on read, update and delete | [facturi.js](https://github.com/sakrahmedramy-glitch/TW-Project/blob/88171969d7845cadc1f01ee4131172fd6fb3fb17/backend/src/routes/facturi.js#L61-L67), [PATCH and DELETE](https://github.com/sakrahmedramy-glitch/TW-Project/blob/88171969d7845cadc1f01ee4131172fd6fb3fb17/backend/src/routes/facturi.js#L93-L146) | Use Ana's token to send GET, PATCH and DELETE for `/facturi/4` on a fresh demo database |
+| S11-R6 | Invoice ownership comes exclusively from `req.user.id` | [facturi.js](https://github.com/sakrahmedramy-glitch/TW-Project/blob/88171969d7845cadc1f01ee4131172fd6fb3fb17/backend/src/routes/facturi.js) | Create an invoice with an extra `user_id` and check that the database records the authenticated owner |
+| S11-R7 | Refresh keeps the session and logout clears it | [AuthContext.jsx](https://github.com/sakrahmedramy-glitch/TW-Project/blob/88171969d7845cadc1f01ee4131172fd6fb3fb17/frontend/src/auth/AuthContext.jsx), [Layout.jsx](https://github.com/sakrahmedramy-glitch/TW-Project/blob/88171969d7845cadc1f01ee4131172fd6fb3fb17/frontend/src/components/Layout.jsx) | Sign in at `/login`, refresh a private page, click `Ieșire` and check the redirect |
+| S11-R8 | The README and AI log document Stage 11 | [README.md](https://github.com/sakrahmedramy-glitch/TW-Project/blob/88171969d7845cadc1f01ee4131172fd6fb3fb17/README.md#L468), [etapa-11.md](https://github.com/sakrahmedramy-glitch/TW-Project/blob/88171969d7845cadc1f01ee4131172fd6fb3fb17/ai-log/etapa-11.md) | Read the documentation and run the checks above |
+| S11-R9 | The Stage 11 implementation commit is published | [Stage 11 implementation commit](https://github.com/sakrahmedramy-glitch/TW-Project/commit/88171969d7845cadc1f01ee4131172fd6fb3fb17) | Check the commit history on GitHub |
